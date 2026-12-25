@@ -81,3 +81,113 @@ function isValid(cardNumber) {
     return result;
 }
 exports.isValid = isValid;
+var FOURS = [4, 4, 4, 4, 3];
+var LONG = [16, 17, 18, 19];
+// Order matters: 622126-622925 is Discover and has to be tested before UnionPay (62)
+var CARD_RULES = [
+    { type: 'American Express', prefixes: [[34, 34], [37, 37]], lengths: [15], groups: [4, 6, 5] },
+    { type: 'Visa', prefixes: [[4, 4]], lengths: [13, 16, 19], groups: FOURS },
+    { type: 'MasterCard', prefixes: [[51, 55], [2221, 2720]], lengths: [16], groups: FOURS },
+    { type: 'Discover', prefixes: [[6011, 6011], [622126, 622925], [644, 649], [65, 65]], lengths: LONG, groups: FOURS },
+    { type: 'JCB', prefixes: [[3528, 3589]], lengths: LONG, groups: FOURS },
+    {
+        type: 'Maestro',
+        prefixes: [[5018, 5018], [5020, 5020], [5038, 5038], [5893, 5893], [6304, 6304], [6759, 6759], [6761, 6763]],
+        lengths: [12, 13, 14, 15, 16, 17, 18, 19],
+        groups: FOURS
+    },
+    {
+        type: 'Diners Club',
+        prefixes: [[300, 305], [3095, 3095], [36, 36], [38, 39]],
+        lengths: [14, 15, 16, 17, 18, 19],
+        groups: [4, 6, 4]
+    },
+    { type: 'UnionPay', prefixes: [[62, 62]], lengths: LONG, groups: FOURS },
+    { type: 'Mir', prefixes: [[2200, 2204]], lengths: LONG, groups: FOURS }
+];
+function clean(input) {
+    return typeof input === 'string' ? input.replace(/[\s-]/g, '') : '';
+}
+function findRule(digits) {
+    if (!/^\d+$/.test(digits))
+        return undefined;
+    for (var i = 0; i < CARD_RULES.length; i++) {
+        var prefixes = CARD_RULES[i].prefixes;
+        for (var j = 0; j < prefixes.length; j++) {
+            var size = String(prefixes[j][0]).length;
+            var start = parseInt(digits.substring(0, size), 10);
+            if (digits.length >= size && start >= prefixes[j][0] && start <= prefixes[j][1]) {
+                return CARD_RULES[i];
+            }
+        }
+    }
+    return undefined;
+}
+/** Card network from the leading digits. Accepts a partly typed number. */
+function getCardType(cardNumber) {
+    var rule = findRule(clean(cardNumber));
+    return rule ? rule.type : 'Unknown';
+}
+exports.getCardType = getCardType;
+/** Groups the digits the way the network prints them, with no trailing space. */
+function formatCardNumber(cardNumber) {
+    var digits = clean(cardNumber);
+    var rule = findRule(digits);
+    // The 4-6-4 and 4-6-5 layouts only apply up to their own size
+    var groups = rule ? rule.groups : FOURS;
+    if (digits.length > groups.reduce(function (a, b) { return a + b; }, 0))
+        groups = FOURS;
+    var parts = [];
+    var at = 0;
+    for (var i = 0; at < digits.length; i++) {
+        var size = groups[i] || 4;
+        parts.push(digits.substring(at, at + size));
+        at += size;
+    }
+    return parts.join(' ');
+}
+exports.formatCardNumber = formatCardNumber;
+/**
+ * Stricter than isValid: accepts hyphens, and a recognised network must also have
+ * a length that network issues. Unrecognised networks need 13 to 19 digits.
+ */
+function validateCard(cardNumber) {
+    var digits = clean(cardNumber);
+    var rule = findRule(digits);
+    var lengthOk = rule
+        ? rule.lengths.indexOf(digits.length) !== -1
+        : digits.length >= 13 && digits.length <= 19;
+    var message = 'credit card number entered is not valid';
+    var valid = false;
+    if (typeof cardNumber !== 'string') {
+        message = 'input is not of type string';
+    }
+    else if (/^0+$/.test(digits)) {
+        message = 'An input of all zeroes is not a valid credit card number';
+    }
+    else if (/^\d+$/.test(digits) && lengthOk && passesLuhn(digits)) {
+        message = 'credit card number entered is valid';
+        valid = true;
+    }
+    return {
+        cardNumber: formatCardNumber(digits),
+        cardType: rule ? rule.type : 'Unknown',
+        isValid: valid,
+        message: message,
+        digits: digits
+    };
+}
+exports.validateCard = validateCard;
+function passesLuhn(digits) {
+    var sum = 0;
+    for (var i = 0; i < digits.length; i++) {
+        var digit = parseInt(digits.charAt(digits.length - 1 - i), 10);
+        if (i % 2 === 1) {
+            digit *= 2;
+            if (digit > 9)
+                digit -= 9;
+        }
+        sum += digit;
+    }
+    return sum % 10 === 0;
+}
