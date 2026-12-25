@@ -88,6 +88,34 @@ isValid('4111 2111 1111 1111');
 // }
 ```
 
+### `validateCard(cardNumber: string): CardValidation`
+
+Added in 2.1.0. A stricter check that returns the same fields as `isValid`, plus `digits` (the number with spaces and hyphens removed).
+
+- Accepts hyphens as well as spaces
+- A recognised card must also have a length its network issues
+- Also detects UnionPay, Mir, 13-digit Visa and 12 to 15-digit Maestro
+- Uses each network's own spacing, with no trailing space
+
+```ts
+validateCard('3782-822463-10005');
+// {
+//   cardNumber: '3782 822463 10005',
+//   cardType:   'American Express',
+//   isValid:    true,
+//   message:    'credit card number entered is valid',
+//   digits:     '378282246310005'
+// }
+```
+
+### `getCardType(cardNumber: string): string`
+
+Added in 2.1.0. Detects the network from the first digits, so it works while the user is typing. `getCardType('37')` returns `'American Express'`.
+
+### `formatCardNumber(cardNumber: string): string`
+
+Added in 2.1.0. Formats a full or partial number. `formatCardNumber('37828224631')` returns `'3782 822463 1'`.
+
 ---
 
 ## How It Works
@@ -112,6 +140,7 @@ npm test
 
 | Version | Changes |
 |---|---|
+| 2.1.0 | Added `validateCard`, `getCardType` and `formatCardNumber`. `isValid` is unchanged |
 | 2.0.6 | Code quality refactor, exported `ValidationResult` interface, fixed Discover card range detection |
 | 2.0.5 | Added live demo link |
 | 2.0.4 | Added Diners Club validation |
